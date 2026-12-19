@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>GibaPark</title>
+<meta name="claude:search" content="GibaPark é um app de controle de estacionamento com 300 vagas. Registra entrada e saída de veículos com placa, modelo e ano, cobra clientes avulsos e mensalistas (até 50) em cartão de crédito, débito, Pix ou dinheiro. Gera QR Code Pix, comprovante de saída e cobra pernoite. Visual simples com painel de vagas e caixa do dia.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f6fa;--card:#fff;--tx:#14213d;--mut:#667085;--pri:#1d4ed8;--ok:#15803d;--bad:#b91c1c;--bd:#e2e8f0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f172a;--card:#1e293b;--tx:#f1f5f9;--mut:#94a3b8;--pri:#60a5fa;--ok:#4ade80;--bad:#f87171;--bd:#334155}}
+:root[data-theme="dark"]{--bg:#0f172a;--card:#1e293b;--tx:#f1f5f9;--mut:#94a3b8;--pri:#60a5fa;--ok:#4ade80;--bad:#f87171;--bd:#334155}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:14px 16px;font-size:20px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+header span{color:var(--pri)}header small{font-weight:400;color:var(--mut);font-size:12px}
+nav{display:flex;gap:6px;padding:0 12px 10px;overflow-x:auto}
+nav button{flex:none;border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:9px 14px;border-radius:20px;font-size:14px}
+nav button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+main{padding:0 12px 30px;max-width:900px;margin:auto}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.k{font-size:12px;color:var(--mut)}.v{font-size:26px;font-weight:700}
+.bar{height:10px;background:var(--bd);border-radius:6px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--pri)}
+label{display:block;font-size:12px;color:var(--mut);margin:8px 0 3px}
+input,select{width:100%;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font-size:16px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{border:0;background:var(--pri);color:#fff;padding:11px 16px;border-radius:10px;font-size:15px;font-weight:600;margin-top:12px}
+.btn.s{padding:7px 12px;margin:0;font-size:13px}.btn.g{background:var(--bd);color:var(--tx)}
+.it{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--bd)}
+.it:first-child{border-top:0}.pl{font-weight:700;letter-spacing:1px}.m{color:var(--mut);font-size:13px}
+.tag{font-size:11px;padding:2px 8px;border-radius:10px;background:var(--bd)}.tag.mn{background:var(--pri);color:#fff}
+.pay{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.pay button{padding:12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font-size:15px}
+.pay button.on{border-color:var(--pri);background:var(--pri);color:#fff}
+.msg{padding:10px;border-radius:10px;margin-bottom:10px;background:var(--bd)}.msg.e{color:var(--bad)}.msg.o{color:var(--ok)}
+.tot{font-size:30px;font-weight:800;color:var(--ok)}
+h3{margin:0 0 6px;font-size:16px}.hid{display:none}
+@media print{header,nav,.np{display:none!important}body{background:#fff;color:#000}.card{border:0}}
+</style>
+</head>
+<body>
+<header><div>Giba<span>Park</span></div><small id="rel"></small></header>
+<nav id="nav"></nav>
+<main id="app"></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+var CAP=300,MAXM=50,T=['Painel','Entrada','Saída','Mensalistas','Caixa'],tab=0,msg=null,sel=null,forma=null,editM=false,rc=null,op='';
+var D={cfg:{t30:22.99,t60:27.99,tx:16.99,t12:59.99,tol:10,mes:300,pern:0,pix:'',nome:'GIBAPARK',cid:'SAO PAULO'},v:[],m:[],h:[]};
+try{var s=localStorage.getItem('gibapark');if(s)D=JSON.parse(s)}catch(e){}
+D.cfg=Object.assign({t30:22.99,t60:27.99,tx:16.99,t12:59.99,pern:0,pix:'',nome:'GIBAPARK',cid:'SAO PAULO'},D.cfg);if(!D.cfg.v2){D.cfg.v2=1;D.cfg.pern=0;D.cfg.t30=22.99;D.cfg.t60=27.99;D.cfg.tx=16.99;D.cfg.t12=59.99}if(!D.u)D.u=[];
+function save(){try{localStorage.setItem('gibapark',JSON.stringify(D))}catch(e){}}
+function $(x){return document.getElementById(x)}
+function R(n){return 'R$ '+Number(n).toFixed(2).replace('.',',')}
+function hh(t){return new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function pl(p){return p.toUpperCase().replace(/[^A-Z0-9]/g,'')}
+function validP(p){return /^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/.test(p)}
+function mens(p){return D.m.find(function(x){return x.placa===p})}
+function emDia(m){return m&&m.ate>=Date.now()}
+function valor(v){var min=Math.ceil((Date.now()-v.t)/60000);if(min<=D.cfg.tol)return 0;var a=new Date(v.t),b=new Date();a.setHours(0,0,0,0);b.setHours(0,0,0,0);var n=Math.round((b-a)/864e5);if(n>0&&D.cfg.pern>0)return n*D.cfg.pern;return calc(min)}
+function calc(min){var p=D.cfg.t12,bl=Math.floor(min/720),r=min-bl*720,c=0;if(r>0){c=r<=30?D.cfg.t30:r<=60?D.cfg.t60:D.cfg.t60+Math.ceil((r-60)/60)*D.cfg.tx;c=Math.min(c,p)}return Math.round((bl*p+c)*100)/100}
+function dur(t){var m=Math.floor((Date.now()-t)/60000);return Math.floor(m/60)+'h'+String(m%60).padStart(2,'0')}
+function go(i){tab=i;msg=null;sel=null;forma=null;editM=false;draw()}
+function say(t,k){msg={t:t,k:k};try{scrollTo(0,0)}catch(e){}}
+function hoje(t){return new Date(t).toDateString()===new Date().toDateString()}
+function draw(){
+ $('nav').innerHTML=T.map(function(t,i){return '<button class="'+(i==tab?'on':'')+'" onclick="go('+i+')">'+t+'</button>'}).join('');
+ $('rel').textContent=D.v.length+'/'+CAP+' vagas';
+ var h=msg?'<div class="msg '+msg.k+'">'+esc(msg.t)+'</div>':'';
+ h+=[pPainel,pEntrada,pSaida,pMens,pCaixa,pRec][tab]();
+ $('app').innerHTML=h;qrs();
+}
+function pPainel(){
+ var oc=D.v.length,mo=D.v.filter(function(v){return v.mn}).length,hj=D.h.filter(function(x){return hoje(x.s)});
+ var tot=hj.reduce(function(a,x){return a+x.val},0),ativos=D.m.filter(emDia).length;
+ return '<div class="grid"><div class="card"><div class="k">Vagas ocupadas</div><div class="v">'+oc+' / '+CAP+'</div><div class="bar"><i style="width:'+(oc/CAP*100)+'%"></i></div></div>'+
+ '<div class="card"><div class="k">Vagas livres</div><div class="v">'+(CAP-oc)+'</div></div>'+
+ '<div class="card"><div class="k">Mensalistas cadastrados</div><div class="v">'+D.m.length+' / '+MAXM+'</div><div class="m">'+ativos+' em dia</div></div>'+
+ '<div class="card"><div class="k">Caixa de hoje</div><div class="v">'+R(tot)+'</div></div></div>'+
+ '<div class="card"><h3>No pátio agora</h3>'+(D.v.length?D.v.slice().reverse().slice(0,8).map(function(v){return '<div class="it"><div><span class="pl">'+esc(v.placa)+'</span> <span class="tag'+(v.mn?' mn':'')+'">'+(v.mn?'Mensalista':'Avulso')+'</span><div class="m">'+esc(v.modelo)+' '+esc(v.ano)+' · '+esc(v.cor||'—')+' · entrou '+hh(v.t)+'</div></div><div class="m">'+dur(v.t)+'</div></div>'}).join(''):'<div class="m">Nenhum veículo no pátio.</div>')+'</div>';
+}
+function pEntrada(){
+ return '<div class="card"><h3>Registrar entrada</h3><label>Placa</label><input id="ep" maxlength="8" placeholder="ABC1D23" oninput="chk()" style="text-transform:uppercase"><div id="ei" class="m"></div>'+
+ '<div class="row"><div><label>Modelo</label><input id="em" placeholder="Ex.: Gol"></div><div><label>Ano</label><input id="ea" type="number" inputmode="numeric" placeholder="2020"></div></div><label>Cor</label><input id="ec" placeholder="Ex.: Prata">'+
+ '<button class="btn" onclick="entrar()">Registrar entrada</button></div>';
+}
+function chk(){var p=pl($('ep').value),m=mens(p),v=D.v.find(function(x){return x.placa===p});
+ $('ei').textContent=v?'Veículo já está no pátio.':m?'Mensalista: '+m.nome+(emDia(m)?' (em dia)':' (mensalidade vencida)'):'';
+ if(m&&!$('em').value){$('em').value=m.modelo;$('ea').value=m.ano;$('ec').value=m.cor||''}}
+function entrar(){
+ var p=pl($('ep').value),mo=$('em').value.trim(),an=$('ea').value,co=$('ec').value.trim();
+ if(!validP(p))return say('Placa inválida. Use o formato ABC1234 ou ABC1D23.','e'),draw();
+ if(!mo||!an||!co)return say('Informe modelo, ano e cor.','e'),draw();
+ if(D.v.find(function(x){return x.placa===p}))return say('Este veículo já está no pátio.','e'),draw();
+ if(D.v.length>=CAP)return say('Estacionamento lotado: 300 vagas ocupadas.','e'),draw();
+ D.v.push({placa:p,modelo:mo,ano:an,cor:co,t:Date.now(),mn:!!mens(p)});save();say('Entrada registrada: '+p,'o');tab=0;draw();
+}
+function pSaida(){
+ if(sel!==null){var v=D.v[sel],m=v.mn?mens(v.placa):null,free=m&&emDia(m),val=free?0:valor(v);
+  return '<div class="card"><h3>Saída de <span class="pl">'+esc(v.placa)+'</span></h3><div class="m">'+esc(v.modelo)+' '+esc(v.ano)+' · '+esc(v.cor||'—')+'<br>Entrada: '+hh(v.t)+' · Permanência: '+dur(v.t)+'<br>Tarifa: '+tarifa(v,free)+'</div>'+
+  (v.mn&&!free?'<div class="msg e" style="margin-top:8px">Mensalidade vencida: cobrança como avulso.</div>':'')+
+  '<div class="k" style="margin-top:10px">'+(free?'Mensalista em dia':'Total a pagar')+'</div><div class="tot">'+R(val)+'</div>'+
+  (val>0?'<div class="pay">'+['Crédito','Débito','Pix','Dinheiro'].map(function(f){return '<button class="'+(forma==f?'on':'')+'" onclick="forma=\''+f+'\';draw()">'+f+'</button>'}).join('')+'</div>':'')+
+  (forma=='Pix'&&val>0?pixBox(val):'')+(D.u.length?'<label>Operador</label><select onchange="op=this.value"><option value="">Selecione</option>'+D.u.map(function(u){return '<option'+(op==u.nome?' selected':'')+'>'+esc(u.nome)+'</option>'}).join('')+'</select>':'')+'<button class="btn" onclick="sair()">Confirmar saída</button> <button class="btn g" onclick="sel=null;forma=null;draw()">Voltar</button></div>';}
+ return '<div class="card"><h3>Selecione o veículo</h3><input id="bq" placeholder="Buscar placa" oninput="bus()" style="text-transform:uppercase"><div id="bl">'+lista('')+'</div></div>';
+}
+function lista(q){var r=D.v.map(function(v,i){return{v:v,i:i}}).filter(function(x){return x.v.placa.indexOf(pl(q))>=0});
+ return r.length?r.map(function(x){return '<div class="it"><div><span class="pl">'+esc(x.v.placa)+'</span> <span class="tag'+(x.v.mn?' mn':'')+'">'+(x.v.mn?'Mensalista':'Avulso')+'</span><div class="m">'+esc(x.v.modelo)+' · '+esc(x.v.cor||'—')+' · '+dur(x.v.t)+'</div></div><button class="btn s" onclick="sel='+x.i+';forma=null;draw()">Saída</button></div>'}).join(''):'<div class="m" style="margin-top:8px">Nenhum veículo encontrado.</div>'}
+function bus(){$('bl').innerHTML=lista($('bq').value)}
+function sair(){
+ var v=D.v[sel],m=v.mn?mens(v.placa):null,free=m&&emDia(m),val=free?0:valor(v);
+ if(val>0&&!forma)return say('Escolha a forma de pagamento.','e'),draw();
+ if(D.u.length&&!op)return say('Selecione o operador.','e'),draw();
+ D.h.push({placa:v.placa,tipo:free?'Mensalista':'Avulso',e:v.t,s:Date.now(),val:val,forma:val>0?forma:'—'});
+ D.v.splice(sel,1);save();rc={placa:v.placa,modelo:v.modelo,ano:v.ano,cor:v.cor||'—',tarifa:tarifa(v,free),op:op||'—',tipo:free?'Mensalista':'Avulso',e:v.t,s:Date.now(),val:val,forma:val>0?forma:'—'};sel=null;forma=null;tab=5;draw();
+}
+function pMens(){
+ var f='';
+ if(editM){f='<div class="card"><h3>Novo mensalista</h3><label>Nome</label><input id="mn"><div class="row"><div><label>Telefone</label><input id="mt" inputmode="tel"></div><div><label>Placa</label><input id="mp" maxlength="8" style="text-transform:uppercase"></div></div><div class="row"><div><label>Modelo</label><input id="mm"></div><div><label>Ano</label><input id="ma" type="number" inputmode="numeric"></div></div><label>Cor</label><input id="mc">'+
+  '<button class="btn" onclick="addM()">Cadastrar</button> <button class="btn g" onclick="editM=false;draw()">Cancelar</button></div>';}
+ var l=D.m.map(function(m,i){var ok=emDia(m);return '<div class="it"><div><b>'+esc(m.nome)+'</b> <span class="tag">'+(ok?'em dia até '+new Date(m.ate).toLocaleDateString('pt-BR'):'vencida')+'</span><div class="m"><span class="pl">'+esc(m.placa)+'</span> · '+esc(m.modelo)+' '+esc(m.ano)+' · '+esc(m.cor||'sem cor')+' · '+esc(m.tel||'sem telefone')+'</div></div><button class="btn s" onclick="sel='+i+';forma=null;draw()">Pagar</button></div>'}).join('');
+ var pg='';
+ if(sel!==null&&tab==3){var m=D.m[sel];pg='<div class="card"><h3>Mensalidade de '+esc(m.nome)+'</h3><div class="tot">'+R(D.cfg.mes)+'</div><div class="pay">'+['Crédito','Débito','Pix','Dinheiro'].map(function(x){return '<button class="'+(forma==x?'on':'')+'" onclick="forma=\''+x+'\';draw()">'+x+'</button>'}).join('')+'</div>'+(forma=='Pix'?pixBox(D.cfg.mes):'')+'<button class="btn" onclick="payM()">Confirmar pagamento (30 dias)</button> <button class="btn g" onclick="sel=null;forma=null;draw()">Voltar</button></div>';}
+ return pg+f+'<div class="card"><div class="it" style="border:0;padding-top:0"><h3>Mensalistas ('+D.m.length+'/'+MAXM+')</h3><button class="btn s" onclick="editM=true;draw()">+ Cadastrar</button></div>'+(l||'<div class="m">Nenhum mensalista cadastrado.</div>')+'</div>';
+}
+function addM(){
+ var n=$('mn').value.trim(),p=pl($('mp').value),mo=$('mm').value.trim(),a=$('ma').value;
+ if(D.m.length>=MAXM)return say('Limite de 50 mensalistas atingido.','e'),draw();
+ if(!n||!mo||!a)return say('Preencha nome, modelo e ano.','e'),draw();
+ if(!validP(p))return say('Placa inválida.','e'),draw();
+ if(mens(p))return say('Placa já cadastrada como mensalista.','e'),draw();
+ D.m.push({nome:n,tel:$('mt').value.trim(),placa:p,modelo:mo,ano:a,cor:$('mc').value.trim(),ate:0});
+ D.v.forEach(function(v){if(v.placa===p)v.mn=true});
+ save();editM=false;say('Mensalista cadastrado. Registre o pagamento da mensalidade.','o');draw();
+}
+function payM(){
+ if(!forma)return say('Escolha a forma de pagamento.','e'),draw();
+ var m=D.m[sel],base=Math.max(Date.now(),m.ate||0);m.ate=base+30*864e5;
+ D.h.push({placa:m.placa,tipo:'Mensalidade',e:Date.now(),s:Date.now(),val:D.cfg.mes,forma:forma});
+ save();rc={placa:m.placa,modelo:m.modelo,ano:m.ano,cor:m.cor||'',tipo:'Mensalidade ('+m.nome+')',e:Date.now(),s:Date.now(),val:D.cfg.mes,forma:forma,mens:1};sel=null;forma=null;tab=5;draw();
+}
+function pCaixa(){
+ var hj=D.h.filter(function(x){return hoje(x.s)}),by={Crédito:0,Débito:0,Pix:0,Dinheiro:0};
+ hj.forEach(function(x){if(by[x.forma]!==undefined)by[x.forma]+=x.val});
+ var c=D.cfg;
+ return '<div class="grid">'+Object.keys(by).map(function(k){return '<div class="card"><div class="k">'+k+' hoje</div><div class="v" style="font-size:20px">'+R(by[k])+'</div></div>'}).join('')+'</div>'+
+ '<div class="card"><h3>Movimentos de hoje</h3>'+(hj.length?hj.slice().reverse().map(function(x){return '<div class="it"><div><span class="pl">'+esc(x.placa)+'</span> <span class="tag">'+x.tipo+'</span><div class="m">'+hh(x.s)+' · '+x.forma+'</div></div><b>'+R(x.val)+'</b></div>'}).join(''):'<div class="m">Sem movimentos hoje.</div>')+'</div>'+
+ '<div class="card"><h3>Tarifas</h3><div class="row"><div><label>Meia hora (R$)</label><input id="c1" type="number" step="0.01" value="'+c.t30+'"></div><div><label>Uma hora (R$)</label><input id="c2" type="number" step="0.01" value="'+c.t60+'"></div></div><div class="row"><div><label>Demais horas (R$ cada)</label><input id="c3" type="number" step="0.01" value="'+c.tx+'"></div><div><label>Tolerância (min)</label><input id="c4" type="number" value="'+c.tol+'"></div></div><label>Pacote 12 horas (R$)</label><input id="c10" type="number" step="0.01" value="'+c.t12+'"><label>Mensalidade (R$)</label><input id="c5" type="number" value="'+c.mes+'"><label>Pernoite por noite (R$), cobrado quando o veículo passa da meia-noite</label><input id="c6" type="number" value="'+c.pern+'"><label>Chave Pix de recebimento</label><input id="c7" value="'+esc(c.pix)+'" placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória"><div class="row"><div><label>Nome do recebedor</label><input id="c8" maxlength="25" value="'+esc(c.nome)+'"></div><div><label>Cidade</label><input id="c9" maxlength="15" value="'+esc(c.cid)+'"></div></div><button class="btn" onclick="cfg()">Salvar tarifas</button></div>'+pUsers();
+}
+function tarifa(v,free){if(free)return 'Mensalista (isento)';var min=Math.ceil((Date.now()-v.t)/60000);if(min<=D.cfg.tol)return 'Tolerância ('+D.cfg.tol+' min)';var a=new Date(v.t),b=new Date();a.setHours(0,0,0,0);b.setHours(0,0,0,0);var n=Math.round((b-a)/864e5);if(n>0&&D.cfg.pern>0)return 'Pernoite '+R(D.cfg.pern)+' × '+n+' noite(s)';return '30 min '+R(D.cfg.t30)+' · 1 h '+R(D.cfg.t60)+' · demais h '+R(D.cfg.tx)+' · 12 h '+R(D.cfg.t12)}
+function pUsers(){return '<div class="card"><h3>Usuários do caixa ('+D.u.length+'/10)</h3>'+(D.u.length?D.u.map(function(u,i){return '<div class="it"><div><b>'+esc(u.nome)+'</b><div class="m">Cadastrado em '+hh(u.t)+'</div></div><button class="btn s g" onclick="delU('+i+')">Remover</button></div>'}).join(''):'<div class="m">Nenhum usuário cadastrado.</div>')+'<label>Nome do usuário</label><input id="un"><div class="row"><div><label>Senha do usuário</label><input id="us" type="password"></div><div><label>Senha de registro</label><input id="ur" type="password" inputmode="numeric"></div></div><button class="btn" onclick="addU()">Cadastrar usuário</button><div class="m" style="margin-top:6px">Para remover, digite a senha de registro e toque em Remover.</div></div>'}
+function addU(){var n=$('un').value.trim(),s=$('us').value;if($('ur').value!=='123')return say('Senha de registro incorreta.','e'),draw();if(D.u.length>=10)return say('Limite de 10 usuários atingido.','e'),draw();if(!n||!s)return say('Informe nome e senha do usuário.','e'),draw();if(D.u.find(function(u){return u.nome.toLowerCase()==n.toLowerCase()}))return say('Já existe um usuário com esse nome.','e'),draw();D.u.push({nome:n,senha:s,t:Date.now()});save();say('Usuário cadastrado: '+n,'o');draw()}
+function delU(i){if($('ur').value!=='123')return say('Digite a senha de registro para remover.','e'),draw();var n=D.u[i].nome;D.u.splice(i,1);if(op==n)op='';save();say('Usuário removido: '+n,'o');draw()}
+function crc(s){var c=0xFFFF;for(var i=0;i<s.length;i++){c^=s.charCodeAt(i)<<8;for(var j=0;j<8;j++)c=c&0x8000?((c<<1)^0x1021)&0xFFFF:(c<<1)&0xFFFF}return ('000'+c.toString(16).toUpperCase()).slice(-4)}
+function ef(i,v){return i+('0'+v.length).slice(-2)+v}
+function asc(s,n){return s.normalize('NFD').replace(/[^\x20-\x7E]/g,'').toUpperCase().slice(0,n)}
+function pixPayload(val){var p=ef('00','01')+ef('26',ef('00','br.gov.bcb.pix')+ef('01',D.cfg.pix))+ef('52','0000')+ef('53','986')+ef('54',val.toFixed(2))+ef('58','BR')+ef('59',asc(D.cfg.nome,25)||'GIBAPARK')+ef('60',asc(D.cfg.cid,15)||'SAO PAULO')+ef('62',ef('05','***'))+'6304';return p+crc(p)}
+function pixBox(val){if(!D.cfg.pix)return '<div class="msg e" style="margin-top:10px">Cadastre a chave Pix na aba Caixa para gerar o QR Code.</div>';var p=pixPayload(val);return '<div class="card" style="margin-top:10px;text-align:center"><div id="qr" data-p="'+esc(p)+'" style="display:inline-block;background:#fff;padding:8px;border-radius:8px"></div><div class="m" style="margin:6px 0">Pix copia e cola</div><input readonly value="'+esc(p)+'" onclick="this.select()"></div>'}
+function qrs(){var e=$('qr');if(e&&window.QRCode){e.innerHTML='';new QRCode(e,{text:e.dataset.p,width:180,height:180})}}
+function dm(a,b){var m=Math.floor((b-a)/60000);return Math.floor(m/60)+'h'+String(m%60).padStart(2,'0')}
+function pRec(){var r=rc;if(!r)return '';var L=function(a,b){return '<div class="it"><span class="m">'+a+'</span><b>'+b+'</b></div>'};return '<div class="card"><h3 style="text-align:center">'+esc(D.cfg.nome)+' · Comprovante</h3>'+L('Tipo',esc(r.tipo))+L('Placa',esc(r.placa))+L('Veículo',esc(r.modelo)+' '+esc(r.ano))+(r.cor?L('Cor',esc(r.cor)):'')+(r.mens?L('Data',hh(r.s)):L('Entrada',hh(r.e))+L('Saída',hh(r.s))+L('Permanência',dm(r.e,r.s))+L('Tarifa',esc(r.tarifa||'—')))+(r.op&&r.op!='—'?L('Operador',esc(r.op)):'')+L('Pagamento',esc(r.forma))+'<div class="it"><span>Total</span><span class="tot">'+R(r.val)+'</span></div><div class="m np">Para imprimir ou salvar em PDF, use Exportar → PDF no menu do artefato.</div><div class="np"><button class="btn" onclick="go(2)">Nova saída</button> <button class="btn g" onclick="go(0)">Painel</button></div></div>'}
+function cfg(){D.cfg={v2:1,t30:+$('c1').value||0,t60:+$('c2').value||0,tx:+$('c3').value||0,t12:+$('c10').value||0,tol:+$('c4').value||0,mes:+$('c5').value||0,pern:+$('c6').value||0,pix:$('c7').value.trim(),nome:$('c8').value.trim()||'GIBAPARK',cid:$('c9').value.trim()||'SAO PAULO'};save();say('Tarifas salvas.','o');draw()}
+setInterval(function(){if(tab==0||(tab==2&&sel!==null))draw()},60000);
+draw();
+</script>
+</body>
+</html>
